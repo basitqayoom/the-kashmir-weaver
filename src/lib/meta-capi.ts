@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-const GRAPH_API_VERSION = "v21.0";
+const GRAPH_API_VERSION = "v25.0";
 
 /**
  * Events the browser is allowed to mirror server-side. Anything else is
