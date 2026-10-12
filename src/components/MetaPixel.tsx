@@ -76,26 +76,12 @@ function shouldTrackMarketing(): boolean {
   return isPrimaryStorefrontHost(window.location.hostname) && canTrackForCategory("marketing");
 }
 
+/**
+ * Loads on mount: ad clicks from Instagram/Facebook in-app browsers often bounce
+ * within seconds, and Meta only counts a landing page view once PageView fires.
+ */
 function scheduleFbqLoad() {
-  const run = () => {
-    if (shouldTrackMarketing()) void loadFbq();
-  };
-
-  const onInteract = () => {
-    run();
-    window.removeEventListener("pointerdown", onInteract);
-    window.removeEventListener("keydown", onInteract);
-    window.removeEventListener("scroll", onInteract);
-  };
-  window.addEventListener("pointerdown", onInteract, { once: true, passive: true });
-  window.addEventListener("keydown", onInteract, { once: true });
-  window.addEventListener("scroll", onInteract, { once: true, passive: true });
-
-  if (typeof window.requestIdleCallback === "function") {
-    window.requestIdleCallback(run, { timeout: 60000 });
-  } else {
-    window.setTimeout(run, 45000);
-  }
+  if (shouldTrackMarketing()) void loadFbq();
 }
 
 function normalizeMetaContent(content: MetaContent): MetaContent {
@@ -211,7 +197,7 @@ export function trackCompleteRegistration(method: string) {
   trackMetaSignal("CompleteRegistration", { content_name: method, status: true });
 }
 
-/** Mount once near the app root — deferred, consent-gated Meta Pixel loader. */
+/** Mount once near the app root — consent-gated Meta Pixel loader. */
 export default function MetaPixel() {
   const pathname = usePathname();
   const lastPath = useRef<string | null>(null);

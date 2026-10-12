@@ -1,7 +1,21 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { CONSENT_REGION_COOKIE, type ConsentRegion } from "@/lib/tracking-consent";
 
 const PRIMARY_HOST = "thekashmirweaver.com";
+
+/** EU, EEA, UK and Switzerland require opt-in consent before marketing/analytics cookies. */
+const OPT_IN_COUNTRIES = new Set([
+  "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT",
+  "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
+  "IS", "LI", "NO", "GB", "CH",
+]);
+
+function consentRegionFor(request: NextRequest): ConsentRegion {
+  const country = request.headers.get("x-vercel-ip-country")?.toUpperCase();
+  if (!country || OPT_IN_COUNTRIES.has(country)) return "opt-in";
+  return "opt-out";
+}
 
 const REDIRECT_HOSTS = new Set([
   "thekashmirweaver.shop",
@@ -26,7 +40,7 @@ function mapJournalPath(pathname: string): string | null {
 
 export function proxy(request: NextRequest) {
   const host = request.headers.get("host")?.split(":")[0]?.toLowerCase() ?? "";
-  const { pathname, search } = request.nextUrl;
+  const { pathname } = request.nextUrl;
 
   const journalTarget = mapJournalPath(pathname);
   if (journalTarget) {
@@ -48,11 +62,19 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(url, 301);
   }
 
-  if (pathname !== request.nextUrl.pathname || search) {
-    return NextResponse.next();
+  const response = NextResponse.next();
+  const region = consentRegionFor(request);
+  if (request.cookies.get(CONSENT_REGION_COOKIE)?.value !== region) {
+    response.cookies.set({
+      name: CONSENT_REGION_COOKIE,
+      value: region,
+      path: "/",
+      sameSite: "lax",
+      secure: true,
+      maxAge: 60 * 60 * 24 * 30,
+    });
   }
-
-  return NextResponse.next();
+  return response;
 }
 
 export const config = {

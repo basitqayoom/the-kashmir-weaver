@@ -1,5 +1,10 @@
 const CONSENT_KEY = "cookie-consent";
 
+/** Set by `src/proxy.ts` from the visitor's country; read client-side. */
+export const CONSENT_REGION_COOKIE = "tkw-consent-region";
+
+export type ConsentRegion = "opt-in" | "opt-out";
+
 export type ConsentCategory = "analytics" | "marketing";
 
 export type ConsentState = "pending" | "accepted" | "rejected";
@@ -32,6 +37,12 @@ function readPreferences(): ConsentPreferences | null {
   return null;
 }
 
+function readRegion(): ConsentRegion {
+  if (typeof document === "undefined") return "opt-in";
+  const match = document.cookie.match(new RegExp(`(?:^|; )${CONSENT_REGION_COOKIE}=([^;]*)`));
+  return match?.[1] === "opt-out" ? "opt-out" : "opt-in";
+}
+
 export function getConsentState(): ConsentState {
   return readState();
 }
@@ -58,7 +69,7 @@ export function canTrackForCategory(category: ConsentCategory): boolean {
 
   if (state === "accepted") return true;
   if (state === "rejected") return false;
-  return false;
+  return readRegion() === "opt-out";
 }
 
 export function acceptAllConsent(): void {
