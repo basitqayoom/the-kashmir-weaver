@@ -133,8 +133,10 @@ Netlify then serves the apex and `www` automatically and issues the certificate.
 No record for the apex needs to be created by hand.
 
 If you must keep DNS away from Netlify (not recommended here), the equivalent
-records are `A @ → 75.2.60.5` and `CNAME www → <site>.netlify.app`, but the apex
-lives in Vercel DNS, which would require editing Vercel — avoided on purpose.
+records are `ALIAS/ANAME @ → apex-loadbalancer.netlify.com` (preferred) or
+`A @ → 75.2.60.5` (fallback), plus `CNAME www → <site>.netlify.app`. The apex
+currently lives in Vercel DNS, and the domain is attached to the Vercel project,
+so changing it there would mean editing Vercel — avoided on purpose.
 
 ### 4b. `.shop` and `.in`
 
