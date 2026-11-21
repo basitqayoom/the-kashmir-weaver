@@ -11,8 +11,44 @@ const OPT_IN_COUNTRIES = new Set([
   "IS", "LI", "NO", "GB", "CH",
 ]);
 
+/**
+ * Netlify forwards geolocation to functions/middleware as base64-encoded JSON
+ * in `x-nf-geo` (`{"country":{"code":"IN"},...}`). Decode defensively: a
+ * malformed header must never break rendering or change the consent default.
+ */
+function countryFromNetlifyGeo(value: string | null): string | undefined {
+  if (!value) return undefined;
+  try {
+    const decoded =
+      typeof atob === "function"
+        ? atob(value)
+        : Buffer.from(value, "base64").toString("utf8");
+    const geo = JSON.parse(decoded) as {
+      country?: { code?: string } | string;
+      country_code?: string;
+    };
+    const code =
+      typeof geo.country === "string"
+        ? geo.country
+        : (geo.country?.code ?? geo.country_code);
+    return code?.toUpperCase();
+  } catch {
+    return undefined;
+  }
+}
+
+function visitorCountry(request: NextRequest): string | undefined {
+  return (
+    request.headers.get("x-vercel-ip-country")?.toUpperCase() ?? // Vercel
+    request.headers.get("cf-ipcountry")?.toUpperCase() ?? // Cloudflare
+    request.headers.get("x-country")?.toUpperCase() ?? // other proxies
+    countryFromNetlifyGeo(request.headers.get("x-nf-geo")) // Netlify
+  );
+}
+
 function consentRegionFor(request: NextRequest): ConsentRegion {
-  const country = request.headers.get("x-vercel-ip-country")?.toUpperCase();
+  // Unknown country stays opt-in (conservative), exactly as before.
+  const country = visitorCountry(request);
   if (!country || OPT_IN_COUNTRIES.has(country)) return "opt-in";
   return "opt-out";
 }
@@ -63,6 +99,12 @@ export function proxy(request: NextRequest) {
   }
 
   const response = NextResponse.next();
+  // Netlify deploy previews / branch deploys / the default *.netlify.app URL
+  // duplicate production content. Keep them out of the index while leaving
+  // thekashmirweaver.com (and its www/alias redirects) untouched.
+  if (host.endsWith(".netlify.app") || host === "netlify.app") {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
   const region = consentRegionFor(request);
   if (request.cookies.get(CONSENT_REGION_COOKIE)?.value !== region) {
     response.cookies.set({

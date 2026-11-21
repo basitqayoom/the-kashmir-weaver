@@ -36,8 +36,9 @@ yarn-error.log*
 # local secrets — never commit raw tokens
 /tokens
 
-# vercel
+# hosting
 .vercel
+.netlify
 
 # typescript
 *.tsbuildinfo

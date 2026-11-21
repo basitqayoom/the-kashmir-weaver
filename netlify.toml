@@ -1,0 +1,18 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+# Netlify deployment for the Next.js storefront.
+#
+# Additive only: the Vercel project/config is untouched and can keep deploying
+# in parallel. Netlify's OpenNext adapter for Next.js is applied automatically
+# at build time (don't pin @netlify/plugin-nextjs), so `next.config.ts`
+# headers/redirects/rewrites, ISR/revalidation and image behaviour are unchanged.
+
+[build]
+  command = "npm run build"
+  # The adapter turns Next's build output into Netlify functions + static assets.
+  publish = ".next"
+
+[build.environment]
+  # Next.js 16 requires Node >= 20.9. Pin a current LTS for reproducible builds.
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"

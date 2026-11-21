@@ -13,9 +13,17 @@ function useAnalyticsConsent() {
   );
 }
 
+/**
+ * Vercel Analytics and Speed Insights only collect on Vercel: their scripts are
+ * served from `/_vercel/*`, which 404 on other hosts. Skip rendering them off
+ * Vercel so Netlify visitors don't pay for dead requests/console errors. GA4
+ * (`GoogleAnalytics`) remains the site-wide analytics source on every host.
+ */
+const RUNS_ON_VERCEL = Boolean(process.env.NEXT_PUBLIC_VERCEL_ENV);
+
 export default function ConsentGatedAnalytics() {
   const allowed = useAnalyticsConsent();
-  if (!allowed) return null;
+  if (!RUNS_ON_VERCEL || !allowed) return null;
   return (
     <>
       <Analytics />
