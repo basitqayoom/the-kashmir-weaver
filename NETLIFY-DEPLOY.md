@@ -76,6 +76,26 @@ preserve (verified), so email is not affected.
 Propagation is usually minutes. Netlify then issues the TLS certificates
 automatically (CAA already allows Let's Encrypt).
 
+The zones are already correct — checked directly against Netlify's nameservers
+before delegation:
+
+```
+$ dig +short @dns1.p02.nsone.net thekashmirweaver.com A
+52.74.6.109
+13.215.239.219
+$ dig +short @dns1.p09.nsone.net www.thekashmirweaver.shop
+the-kashmir-weaver.netlify.app.
+$ curl -sI -H "Host: thekashmirweaver.shop" http://63.176.8.218/
+HTTP/1.1 301 Moved Permanently
+Location: https://thekashmirweaver.com/
+$ curl -sI -H "Host: thekashmirweaver.com" http://13.215.239.219/
+HTTP/1.1 200 OK
+```
+
+(A tiny record change was needed for the two aliases: their apex uses an `ALIAS`
+and `www` a `CNAME` to `the-kashmir-weaver.netlify.app`, because `NETLIFY`-type
+records only publish for the site's primary domain.)
+
 ### After the switch, verify
 
 ```bash
