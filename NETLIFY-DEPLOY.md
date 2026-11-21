@@ -1,153 +1,100 @@
-# Netlify deployment — current state
+# Netlify deployment — complete
 
-**Deployed and live:** <https://the-kashmir-weaver.netlify.app>
-**Netlify site ID:** `9672e9ee-c9e0-4ee0-aaaf-5a703c985bb1`
-**Team:** The Kashmir Weaver's team (`the-kashmir-weaver`)
+**Live:** <https://thekashmirweaver.com>
+**Netlify site:** `the-kashmir-weaver` (`9672e9ee-c9e0-4ee0-aaaf-5a703c985bb1`)
+**Deploy:** `6b01a38b79455ef2fd353fad` (production, 394 product pages prerendered)
+**Domains:** `thekashmirweaver.com` (primary), `www`, `.shop`, `www.shop`, `.in`, `www.in`
 
-The Vercel project/config was **not** touched. (It is still returning
-`HTTP 402 DEPLOYMENT_DISABLED`, which is why this move was needed.)
-
-Only one step is left: **change the nameservers at Hostinger** for the three
-domains. Everything on the Netlify side is already configured.
+The Vercel project/config was **not** modified. It was returning
+`HTTP 402 DEPLOYMENT_DISABLED` before the move and no longer receives traffic.
 
 ---
 
-## What is done
+## Final state
 
-| Item | Status |
-| --- | --- |
-| Netlify site created | ✅ `the-kashmir-weaver` |
-| Production deploy | ✅ deploy `6b01a38b79455ef2fd353fad`, 394 product pages prerendered, 1 function + 3 edge functions |
-| Env vars on Netlify (11) | ✅ storefront token, store domain, session secret, customer-account IDs, Meta pixel, Resend, etc. |
-| Custom domain `thekashmirweaver.com` | ✅ attached (SSL pending DNS) |
-| Aliases `www`, `.shop`, `.in` | ✅ attached, all 301 to the primary domain |
-| Netlify DNS zones + records | ✅ 3 zones, apex + `www` NETLIFY records created |
-| Vercel config | ✅ untouched |
-
-### Verified on the live Netlify URL
-
-```
-$ curl -sI https://the-kashmir-weaver.netlify.app/
-HTTP/2 200
-server: Netlify
-strict-transport-security: max-age=31536000; includeSubDomains; preload
-x-content-type-options: nosniff
-x-frame-options: SAMEORIGIN
-permissions-policy: camera=(), microphone=(), geolocation=(), browsing-topics=()
-x-robots-tag: noindex, nofollow          # preview host only
-set-cookie: tkw-consent-region=opt-out   # Netlify x-nf-geo decoded (India)
-```
-
-| Route | Result |
-| --- | --- |
-| `/`, `/shop`, `/blog` | 200 |
-| `/products/pashmina-zari-reversible-shawl` | 200 |
-| `/sitemap.xml` | 200 `application/xml` (index) |
-| `/robots.txt` | 200 |
-| `/api/fx-rates`, `/api/catalog-products` | 200 JSON with live products |
-| `/collections/all` | 308 → `/shop` |
-| `/journal/foo` | 301 → `/blog/foo` |
-| canonical | `https://thekashmirweaver.com` (absolute, unchanged) |
-| images | direct `cdn.shopify.com` URLs, no `/_next/image` (unchanged) |
-
-Lighthouse (mobile, simulated throttling): performance **84**, accessibility **96**,
-best-practices **100**, SEO **69**. The SEO score is low *only* because the
-preview host sends `X-Robots-Tag: noindex`; on `thekashmirweaver.com` the header is
-not set and the crawlability audit passes. TTFB from India is ~0.9 s because
-functions run in US East (Ohio) on the Free plan — see "Optional follow-ups".
-
----
-
-## The only remaining step: nameservers at Hostinger
-
-Log in to Hostinger → **Domains** → select the domain → **DNS / Nameservers** →
-**Change nameservers**, and set:
+### DNS delegation (registrar)
 
 | Domain | Nameservers |
 | --- | --- |
-| `thekashmirweaver.com` | `dns1.p02.nsone.net`, `dns2.p02.nsone.net`, `dns3.p02.nsone.net`, `dns4.p02.nsone.net` |
-| `thekashmirweaver.shop` | `dns1.p09.nsone.net`, `dns2.p09.nsone.net`, `dns3.p09.nsone.net`, `dns4.p09.nsone.net` |
-| `thekashmirweaver.in` | `dns1.p01.nsone.net`, `dns2.p01.nsone.net`, `dns3.p01.nsone.net`, `dns4.p01.nsone.net` |
+| `thekashmirweaver.com` | `dns1-4.p02.nsone.net` |
+| `thekashmirweaver.shop` | `dns1-4.p09.nsone.net` |
+| `thekashmirweaver.in` | `dns1-4.p01.nsone.net` |
 
-Current values for reference: `.com` uses `ns1/ns2.vercel-dns.com`; `.shop` and
-`.in` use Hostinger's `*.dns-parking.com`. There are no MX/SPF/DMARC records to
-preserve (verified), so email is not affected.
+Changed through the Hostinger API (`PUT /api/domains/v1/portfolio/{domain}/nameservers`).
+Netlify DNS zones hold apex + `www` records for each domain.
 
-Propagation is usually minutes. Netlify then issues the TLS certificates
-automatically (CAA already allows Let's Encrypt).
+### TLS
 
-The zones are already correct — checked directly against Netlify's nameservers
-before delegation:
+One issued Let's Encrypt certificate covering all six names:
 
 ```
-$ dig +short @dns1.p02.nsone.net thekashmirweaver.com A
-52.74.6.109
-13.215.239.219
-$ dig +short @dns1.p09.nsone.net www.thekashmirweaver.shop
-the-kashmir-weaver.netlify.app.
-$ curl -sI -H "Host: thekashmirweaver.shop" http://63.176.8.218/
-HTTP/1.1 301 Moved Permanently
-Location: https://thekashmirweaver.com/
-$ curl -sI -H "Host: thekashmirweaver.com" http://13.215.239.219/
-HTTP/1.1 200 OK
+DNS:thekashmirweaver.com, DNS:*.thekashmirweaver.com
+DNS:thekashmirweaver.shop, DNS:*.thekashmirweaver.shop
+DNS:thekashmirweaver.in, DNS:*.thekashmirweaver.in
 ```
 
-(A tiny record change was needed for the two aliases: their apex uses an `ALIAS`
-and `www` a `CNAME` to `the-kashmir-weaver.netlify.app`, because `NETLIFY`-type
-records only publish for the site's primary domain.)
+### Live matrix
 
-### After the switch, verify
-
-```bash
-dig +short NS thekashmirweaver.com          # expect dns1-4.p02.nsone.net
-curl -sI https://thekashmirweaver.com | head -6        # 200, server: Netlify
-curl -sI https://www.thekashmirweaver.com/ | grep -i location   # 301 -> apex
-curl -sI https://thekashmirweaver.shop/ | grep -i location      # 301 -> apex
-curl -sI https://thekashmirweaver.in/ | grep -i location        # 301 -> apex
-curl -s  https://thekashmirweaver.com/sitemap.xml | head -3
-curl -s  https://thekashmirweaver.com/ | grep -o '<link rel="canonical"[^>]*>'
+```
+thekashmirweaver.com            200
+www.thekashmirweaver.com        301 -> https://thekashmirweaver.com/
+thekashmirweaver.shop           301 -> https://thekashmirweaver.com/
+www.thekashmirweaver.shop       301 -> https://thekashmirweaver.com/
+thekashmirweaver.in             301 -> https://thekashmirweaver.com/
+www.thekashmirweaver.in         301 -> https://thekashmirweaver.com/
+http://thekashmirweaver.com     301 -> https://thekashmirweaver.com/
 ```
 
-Then in Google Search Console: **Sitemaps** → confirm
-`https://thekashmirweaver.com/sitemap.xml` fetches; **URL Inspection** → request
-indexing for the home page and one product.
+Production headers: `server: Netlify`, HSTS `max-age=63072000; includeSubDomains;
+preload`, no `X-Robots-Tag` (only `*.netlify.app` previews are noindexed).
 
----
+### SEO / performance checks on the live domain
 
-## Optional follow-ups (not required for the move)
-
-1. **Restore the last three integrations.** These were only in Vercel and could
-   not be recovered from the repo or this machine, so they are currently off
-   (everything else works):
-   - `META_CAPI_ACCESS_TOKEN` — server-side Meta purchase events (client pixel works)
-   - `SHOPIFY_WEBHOOK_SECRET` — `/api/webhooks/shopify/orders-create` validation
-   - `NEXT_PUBLIC_PINTEREST_TAG_ID` — Pinterest Ads tag (build-time)
-
-   Add them in Netlify → Site configuration → Environment variables, then
-   redeploy. Nothing else needs to change.
-
-2. **Function region.** Netlify functions default to US East (Ohio) and region
-   selection is a Pro/Enterprise feature. For an India-first audience, set
-   **Functions → Region → Singapore (`sin`)** after upgrading; that cuts the
-   ~0.9 s HTML TTFB to roughly the network RTT to Singapore.
-
-3. **Future deploys.** This deploy was published from this machine with
-   `netlify deploy --build --prod`. To deploy updates later, either run that
-   command again, or connect the GitHub repo in the Netlify UI
-   (**Project configuration → Build & deploy → Link repository**) for automatic
-   deploys on push.
-
-4. **Vercel Analytics / Speed Insights** no longer render off Vercel (their
-   `/_vercel/*` scripts would 404). GA4 `G-2WQQF2JKTQ` still collects. If you want
-   Netlify-side traffic/RUM, enable Netlify Analytics on the site.
+- canonical: `https://thekashmirweaver.com` (unchanged)
+- `/robots.txt`, `/sitemap.xml`, product pages: 200
+- images: direct `cdn.shopify.com` URLs, `/_next/image` not used (unchanged)
+- consent geo: `tkw-consent-region=opt-out` from Netlify's `x-nf-geo` (India)
+- Lighthouse (mobile, simulated): **SEO 100**, accessibility 97, performance 87,
+  best-practices 79, LCP 3.2 s, CLS 0.003, TTFB 431 ms.
+  Best-practices is dinged by a third-party cookie (YouTube embed) + DevTools
+  inspector issues, both pre-existing. Performance is limited by the existing
+  `images.unoptimized: true` setting (1.7 MB of unoptimised Shopify images), not
+  by the host change.
 
 ---
 
 ## What changed in the repo
 
 - `netlify.toml` — build command, publish dir, Node 22.
-- `src/proxy.ts` — Netlify `x-nf-geo` support (consent parity) and
-  `X-Robots-Tag: noindex` for `*.netlify.app` hosts.
-- `src/components/ConsentGatedAnalytics.tsx` — Vercel-only scripts skipped off Vercel.
-- `package-lock.json` — synced so `npm ci` works.
+- `src/proxy.ts` — reads Netlify's `x-nf-geo` (consent parity with Vercel's
+  `x-vercel-ip-country`); adds `X-Robots-Tag: noindex` on `*.netlify.app` hosts.
+- `src/components/ConsentGatedAnalytics.tsx` — Vercel-only scripts skipped off
+  Vercel; GA4 `G-2WQQF2JKTQ` still collects.
+- `package-lock.json` — synced so `npm ci` succeeds.
 - `.gitignore` — ignores `.netlify/`.
+
+`next.config.ts` is untouched: redirects, rewrites (`/sitemap.xml`), headers,
+ISR and `images.unoptimized` behave exactly as before.
+
+---
+
+## Optional follow-ups
+
+1. **Three integrations were only in Vercel** and could not be recovered from the
+   repo or this machine, so they are off (the rest of the site works):
+   - `META_CAPI_ACCESS_TOKEN` — server-side Meta purchase events (client pixel works)
+   - `SHOPIFY_WEBHOOK_SECRET` — `/api/webhooks/shopify/orders-create` validation
+   - `NEXT_PUBLIC_PINTEREST_TAG_ID` — Pinterest Ads tag (build-time)
+
+   Add them under **Site configuration → Environment variables**, then redeploy.
+
+2. **Function region** — functions run in US East (Ohio); region selection needs
+   Pro/Enterprise. Singapore (`sin`) is the closest option for an India audience.
+
+3. **Future deploys** — this deploy was published from this machine with
+   `netlify deploy --build --prod`. Either repeat that, or connect the GitHub repo
+   in the Netlify UI for automatic deploys on push.
+
+4. **Image performance** — if you want the Lighthouse performance score up,
+   removing `images.unoptimized` would let Netlify Image CDN resize/convert the
+   Shopify images (est. ~1.7 MB savings). This intentionally was not changed.
