@@ -1,0 +1,7 @@
+.next
+.netlify
+.vercel
+node_modules
+.env*
+*.log
+NETLIFY-DEPLOY.md

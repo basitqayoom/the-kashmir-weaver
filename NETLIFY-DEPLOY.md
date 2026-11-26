@@ -1,6 +1,10 @@
-# Netlify deployment — complete
+# Netlify deployment — historical
 
-**Live:** <https://thekashmirweaver.com>
+> **This is no longer the active host.** The site was moved to Vercel
+> (`the-kashmir-weaver-store`) and all three domains now point there — see
+> `VERCEL-DEPLOY.md`. The Netlify site still exists but receives no traffic.
+
+**Live (then):** <https://thekashmir-weaver.netlify.app>
 **Netlify site:** `the-kashmir-weaver` (`9672e9ee-c9e0-4ee0-aaaf-5a703c985bb1`)
 **Deploy:** `6b01a38b79455ef2fd353fad` (production, 394 product pages prerendered)
 **Domains:** `thekashmirweaver.com` (primary), `www`, `.shop`, `www.shop`, `.in`, `www.in`
